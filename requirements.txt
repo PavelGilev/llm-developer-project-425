@@ -1,0 +1,7 @@
+# For HTTP-req. (for ex, used by Yandex AI Studio API)
+requests
+# retry for IMAP/SMTP
+tenacity
+# YDB SDM
+ydb>=3.18.0
+

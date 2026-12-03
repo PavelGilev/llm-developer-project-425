@@ -1,0 +1,73 @@
+yawl: "0.1"
+start: select_overdue
+defaultRetryPolicy:
+  errorListMode: INCLUDE
+  errorList:
+    - STEP_TIMEOUT
+    - TIMEOUT
+    - HTTP_CALL_500
+    - HTTP_CALL_502
+    - HTTP_CALL_503
+    - HTTP_CALL_504
+    - DATABASE_QUERY_UNAVAILABLE
+    - YDB_CALL_SERVICE_UNAVAILABLE
+  initialDelay: 2s
+  backoffRate: 2.0
+  maxDelay: 30s
+  retryCount: 3
+steps:
+  select_overdue:
+    databaseQuery:
+      connection:
+        type: YDB
+        host: ydb.serverless.yandexcloud.net
+        port: 2135
+        database: /ru-central1/b1gild4v6d2tcnpbga15/etn9r1ue2ndbvq2tcvj2
+        ssl: true
+        iam: true
+      query: |-
+        SELECT id, user_id, category, status, text, created_at, updated_at
+        FROM tickets
+        WHERE status = 'open'
+          AND updated_at < CurrentUtcTimestamp() - Interval('PT1M')
+      mode: QUERY
+      next: check_overdue
+  check_overdue:
+    switch:
+      choices:
+        - condition: "(.ResultSets[0] | length) > 0"
+          next: make_digest
+        - condition: "true"
+          next: done
+  make_digest:
+    aiStudioAgent:
+      promptTemplateId: fvtt522b7klrdi0a54qr
+      message: 'Составь дайджест для оператора по этим просроченным заявкам: \(.ResultSets[0])'
+      autoApprove: true
+      next: mark_escalated
+  mark_escalated:
+    databaseQuery:
+      connection:
+        type: YDB
+        host: ydb.serverless.yandexcloud.net
+        port: 2135
+        database: /ru-central1/b1gild4v6d2tcnpbga15/etn9r1ue2ndbvq2tcvj2
+        ssl: true
+        iam: true
+      query: |-
+        UPDATE tickets
+        SET status = 'escalated', updated_at = CurrentUtcTimestamp()
+        WHERE status = 'open'
+          AND updated_at < CurrentUtcTimestamp() - Interval('PT1M')
+      mode: EXEC
+      next: send_email
+  send_email:
+    httpCall:
+      url: "https://functions.yandexcloud.net/d4erft3nkvt79jhvkl5e"
+      method: POST
+      headers:
+        Content-Type: application/json
+      body: '\({"subject": "Дайджест просроченных тикетов", "body": .Result} | tojson)'
+      next: done
+  done:
+    success: {}

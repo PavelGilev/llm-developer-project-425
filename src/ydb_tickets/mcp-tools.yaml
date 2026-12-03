@@ -1,0 +1,16 @@
+- name: create-ticket
+  description: "Создает новое обращение (тикет) в службу поддержки и сохраняет его в базу данных."
+  input_json_schema: '{"type":"object","properties":{"user_id":{"type":"string","description":"Email пользователя, создающего обращение"},"category":{"type":"string","enum":["bug","docs","feature","access"],"description":"Категория обращения: bug (ошибка), docs (документация), feature (пожелание), access (доступ)"},"text":{"type":"string","description":"Подробный текст проблемы или вопроса пользователя"}},"required":["user_id","category","text"]}'
+  action:
+    function_call:
+      function_id: d4eh7gdnnvii6kal106e
+      tag: $latest
+
+- name: list-my-tickets
+  description: "Возводит и возвращает список всех обращений (тикетов) указанного пользователя из базы данных."
+  input_json_schema: '{"type":"object","properties":{"user_id":{"type":"string","description":"Email пользователя, чьи обращения нужно получить"}},"required":["user_id"]}'
+  action:
+    function_call:
+      function_id: d4eh7gdnnvii6kal106e
+      tag: $latest
+
